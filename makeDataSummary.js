@@ -22,6 +22,14 @@ export const makeDataSummary = async (sdate) => {
     "道路種別", "時間コード", "lat", "lng", "lng2", "lat2",
     "count",
   ];
+  // 方向ごとに交通量が空欄でない（有効な）5分枠かどうか
+  const valid = (i, dir) => i[dir + "・小型交通量"] !== "" || i[dir + "・大型交通量"] !== "" || i[dir + "・車種判別不能交通量"] !== "";
+  const addValidity = (d, i) => {
+    d["上り・有効数"] += valid(i, "上り") ? 1 : 0;
+    d["下り・有効数"] += valid(i, "下り") ? 1 : 0;
+    d["プリセット異常数"] += i["カメラプリセット位置"] === "1" ? 1 : 0;
+  };
+
   const sensors = [];
   for (let d = start; d.getTime() < end.getTime(); d = new DateTime(d.getTime() + dt)) {
     const sdt = d.toLocal(TimeZone.JST).toStringMinLog();
@@ -42,9 +50,14 @@ export const makeDataSummary = async (sdate) => {
           }
         }
         i.count = 1;
+        i["上り・有効数"] = 0;
+        i["下り・有効数"] = 0;
+        i["プリセット異常数"] = 0;
+        addValidity(i, i);
         sensors.push(i);
       } else {
         d.count++;
+        addValidity(d, i);
         for (const name in i) {
           if (itemstay.indexOf(name) >= 0) continue;
           if (i[name] != "") {
