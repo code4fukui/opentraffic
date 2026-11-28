@@ -9,7 +9,8 @@ const hour1 = 60 * min1;
 const day1 = 24 * hour1;
 
 export const makeDataSummary = async (sdate) => {
-  const start = new DateTime(sdate);
+  // 実行環境のタイムゾーン（GitHub Actions は UTC）に依存しないよう JST 0:00 を明示
+  const start = new DateTime(sdate, TimeZone.JST);
   const end = new DateTime(start.getTime() + day1);
   const dt = min5;
 
@@ -70,11 +71,28 @@ export const makeDataSummary = async (sdate) => {
   await Deno.writeTextFile("data_processed/" + sdate + ".csv", CSV.stringify(sensors));
 };
 
-const today = new DateTime().toLocal(TimeZone.JST).day;
-const startday = new Day("20250512");
-for (let d = today.prevDay(); d.isAfter(startday) || d.equals(startday); d = d.prevDay()) {
-  const sdate = d.toStringYMD();
-  if (await existsFile("data_processed/" + sdate + ".csv")) continue;
-  console.log(sdate);
-  await makeDataSummary(sdate);
+const slotsPerDay = day1 / min5; // 288
+const recheckDays = 7; // 直近この日数分は 5分枠が揃っていなければ再集計する
+
+const isComplete = async (fn) => {
+  const data = await CSV.fetchJSON(fn);
+  return data.some(i => parseInt(i.count) >= slotsPerDay);
+};
+
+if (import.meta.main) {
+  const force = Deno.args.includes("--force"); // 全期間を再集計
+
+  const today = new DateTime().toLocal(TimeZone.JST).day;
+  const startday = new Day("20250512");
+  let n = 0;
+  for (let d = today.prevDay(); d.isAfter(startday) || d.equals(startday); d = d.prevDay(), n++) {
+    const sdate = d.toStringYMD();
+    const fn = "data_processed/" + sdate + ".csv";
+    if (!force && await existsFile(fn)) {
+      if (n >= recheckDays || await isComplete(fn)) continue;
+      console.log(sdate, "incomplete, re-aggregate");
+    }
+    console.log(sdate);
+    await makeDataSummary(sdate);
+  }
 }

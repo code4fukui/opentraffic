@@ -4,6 +4,12 @@ on:
   schedule:
     # 毎日2:11分に実行 (UTC=JST-9)
     - cron: '11 17 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'data_processed を全期間再集計する'
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -17,7 +23,7 @@ jobs:
       - name: fetch
         run: |
           deno -A savePast.js
-          deno -A makeDataSummary.js
+          deno -A makeDataSummary.js ${{ inputs.force && '--force' || '' }}
       - name: commit and push
         run: |
           git config --global user.email "workflow@example.com"
