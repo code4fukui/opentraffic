@@ -1,0 +1,41 @@
+name: Migrate raw data to Releases
+
+# 一度だけ手動実行する: リポジトリ内の data/ を GitHub Releases に移し、HEAD から削除する
+on:
+  workflow_dispatch:
+    inputs:
+      remove:
+        description: 'アップロード確認後に data/ を HEAD から削除する'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: opentraffic-data
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: vx.x.x
+      - name: upload data/ to Releases
+        # 全日をアップロードし、全日のアセットがあることを確認する（失敗したら以降は実行しない）
+        run: deno -A rawArchive.js migrate
+      - name: remove data/ from HEAD
+        if: ${{ inputs.remove }}
+        run: |
+          git config --global user.email "workflow@example.com"
+          git config --global user.name "workflow user"
+          git rm -r -q data
+          git commit -m 'move raw data (data/) to GitHub Releases'
+          git pull --rebase
+          git push

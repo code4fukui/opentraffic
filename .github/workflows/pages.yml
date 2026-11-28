@@ -1,0 +1,46 @@
+name: Deploy Pages
+
+# 生データ（data/）は含めず、ページと data_processed/ だけを配信する
+on:
+  push:
+    branches: [main]
+  # ワークフローが GITHUB_TOKEN で push したコミットは push イベントを起こさないため、完了時にも配信する
+  workflow_run:
+    workflows: ["Scheduled fetch", "Migrate raw data to Releases"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          # ルート直下のファイルと data_processed/ だけを取得
+          sparse-checkout: data_processed
+          sparse-checkout-cone-mode: true
+      - name: stage site
+        run: |
+          mkdir _site
+          find . -maxdepth 1 -type f \( -name '*.html' -o -name '*.js' -o -name '*.md' -o -name 'LICENSE' \) -exec cp {} _site/ \;
+          cp -r data_processed _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

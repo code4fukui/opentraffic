@@ -23,16 +23,20 @@ This project fetches, archives, and processes real-time traffic volume data prov
 - **Daily Data Archival**: Automatically fetches and saves 5-minute interval traffic data every day.
 - **Processed Summaries**: Generates daily summary CSV files for easier analysis.
 - **Live Demo**: An interactive map and data viewer to explore the collected traffic data.
-- **Open Data**: All archived raw and processed data is available in this repository.
+- **Open Data**: Processed data is available in this repository, and archived raw data in GitHub Releases.
 
 ## Data Structure
 
-The data is organized into two main directories:
-
--   `data/`: Contains the raw, unprocessed data fetched directly from the API. It is structured by date and time:
-    -   `data/YYYYMMDD/YYYYMMDDhhmm.csv`
--   `data_processed/`: Contains daily aggregated summaries generated from the raw data.
+-   **Raw data (5-minute)**: stored in [GitHub Releases](https://github.com/code4fukui/opentraffic/releases), one release per month (`data-YYYYMM`) with one asset per day:
+    -   `https://github.com/code4fukui/opentraffic/releases/download/data-YYYYMM/YYYYMMDD.csv.gz`
+    -   Each file is a gzipped CSV of all 5-minute records of the day (JST); the `時間コード` column (`YYYYMMDDhhmm`) identifies the 5-minute slot.
+    -   `deno -A rawArchive.js download YYYYMMDD` restores it locally as `data/YYYYMMDD/YYYYMMDDhhmm.csv` (`data/` is not committed).
+    -   Data up to 2026/11 was previously committed in `data/` and remains in the git history.
+-   `data_processed/`: daily aggregated summaries generated from the raw data (JST 0:00-24:00).
     -   `data_processed/YYYYMMDD.csv`
+    -   `count`: number of 5-minute slots in which the sensor appeared (max 288)
+    -   `上り・有効数` / `下り・有効数`: number of slots whose traffic volume is not blank, per direction
+    -   `プリセット異常数`: number of slots with camera preset position = 1 (abnormal, CCTV)
 
 ## Data Source API
 

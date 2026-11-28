@@ -2,6 +2,7 @@ import { Day, DateTime, TimeZone } from "https://js.sabae.cc/DateTime.js";
 import { loadData, existsData } from "./saveData.js";
 import { CSV } from "https://js.sabae.cc/CSV.js";
 import { existsFile } from "./existsFile.js";
+import { ensureDay, removeLocalDay } from "./rawArchive.js";
 
 const min1 = 60 * 1000;
 const min5 = 5 * min1;
@@ -105,7 +106,15 @@ if (import.meta.main) {
       if (n >= recheckDays || await isComplete(fn)) continue;
       console.log(sdate, "incomplete, re-aggregate");
     }
+    // 5分データはローカルになければ GitHub Releases から取得
+    const src = await ensureDay(sdate);
+    if (src == "none") {
+      console.log(sdate, "no raw data, skip");
+      continue;
+    }
     console.log(sdate);
     await makeDataSummary(sdate);
+    // 全期間の再集計ではディスクを圧迫しないよう、取得した分は消す
+    if (force && src == "downloaded") await removeLocalDay(sdate);
   }
 }

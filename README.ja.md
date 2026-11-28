@@ -15,16 +15,20 @@
 - **毎日のデータアーカイブ**: 5分間隔の交通量データを毎日自動的に取得して保存します。
 - **処理済みサマリー**: 分析を容易にするため、日次のサマリーCSVファイルを生成します。
 - **ライブデモ**: 収集した交通量データを探索できるインタラクティブなマップとデータビューアです。
-- **オープンデータ**: アーカイブされたすべての生データおよび処理済みデータは、本リポジトリで利用可能です。
+- **オープンデータ**: 処理済みデータは本リポジトリ、アーカイブした生データは GitHub Releases で利用できます。
 
 ## データ構造
 
-データは主に2つのディレクトリに整理されています：
-
--   `data/`: APIから直接取得した未加工の生データが含まれます。日付と時間ごとに構成されています：
-    -   `data/YYYYMMDD/YYYYMMDDhhmm.csv`
--   `data_processed/`: 生データから生成された日次の集計サマリーが含まれます。
+-   **生データ（5分間）**: [GitHub Releases](https://github.com/code4fukui/opentraffic/releases) に、月ごとのリリース（`data-YYYYMM`）、日ごとのアセットとして保存しています。
+    -   `https://github.com/code4fukui/opentraffic/releases/download/data-YYYYMM/YYYYMMDD.csv.gz`
+    -   1日（JST）分の 5分データをまとめた CSV を gzip したものです。`時間コード` 列（`YYYYMMDDhhmm`）で 5分枠を区別します。
+    -   `deno -A rawArchive.js download YYYYMMDD` で `data/YYYYMMDD/YYYYMMDDhhmm.csv` の形に復元できます（`data/` はコミットしません）。
+    -   2026/11 までのデータは以前 `data/` にコミットしていたため、git の履歴にも残っています。
+-   `data_processed/`: 生データから生成した日次の集計（JST 0:00〜24:00）です。
     -   `data_processed/YYYYMMDD.csv`
+    -   `count`: その観測点の行があった 5分枠の数（最大 288）
+    -   `上り・有効数` / `下り・有効数`: 方向ごとに交通量が空欄でなかった 5分枠の数
+    -   `プリセット異常数`: `カメラプリセット位置` が 1（異常）だった 5分枠の数（CCTV）
 
 ## データソースAPI
 

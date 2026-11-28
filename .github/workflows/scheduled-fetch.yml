@@ -11,23 +11,45 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: write
+
+# 生データ（Releases）と data_processed を更新するジョブは同時に動かさない
+concurrency:
+  group: opentraffic-data
+  cancel-in-progress: false
+
 jobs:
   build:
     name: build
     runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
         with:
           deno-version: vx.x.x
+      - name: restore raw data
+        # 直近2日分の 5分データを Releases から data/ に復元
+        run: deno -A rawArchive.js download --recent 2
       - name: fetch
-        run: |
-          deno -A savePast.js
-          deno -A makeDataSummary.js ${{ inputs.force && '--force' || '' }}
+        run: deno -A savePast.js
+      - name: archive raw data
+        # 直近2日分の 5分データを Releases にアップロード（既存アセットとマージ）
+        run: deno -A rawArchive.js upload --recent 2
+      - name: summarize
+        run: deno -A makeDataSummary.js ${{ inputs.force && '--force' || '' }}
       - name: commit and push
         run: |
           git config --global user.email "workflow@example.com"
           git config --global user.name "workflow user"
-          git add .
-          git commit -m 'update data' && git push ${REPO} HEAD:${{github.event.pull_request.head.ref}} || true
+          git add data_processed
+          if git diff --cached --quiet; then
+            echo "no changes"
+            exit 0
+          fi
+          git commit -m 'update data'
+          git pull --rebase
           git push
